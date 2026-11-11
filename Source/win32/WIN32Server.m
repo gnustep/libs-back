@@ -263,6 +263,8 @@ BOOL CALLBACK LoadDisplayMonitorInfo(HMONITOR hMonitor,
                           dequeue: (BOOL)flag
 {
 //  [self callback: nil];
+  /* A nested event loop started from the move/size loop's timer. */
+  [self cancelSizeMoveForNestedEventLoop];
   return [super getEventMatchingMask: mask
                 beforeDate: limit
                 inMode: mode
@@ -345,6 +347,30 @@ BOOL CALLBACK LoadDisplayMonitorInfo(HMONITOR hMonitor,
 #endif
 }
 
+/* Stops watching the Windows message queue in mode, undoing
+   -setupRunLoopInputSourcesForMode:.  NO where it can't (Cygwin, whose
+   descriptor isn't kept). */
+- (BOOL) removeRunLoopInputSourcesForMode: (NSString*)mode
+{
+#ifdef    __CYGWIN__
+  return NO;
+#else
+  [[NSRunLoop currentRunLoop] removeEvent: (void*)0
+                                     type: ET_WINMSG
+                                  forMode: mode
+                                      all: YES];
+  return YES;
+#endif
+}
+
+/* The modes the server watches the Windows message queue in. */
+- (NSArray*) runLoopInputModes
+{
+  return [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+                  NSConnectionReplyMode, NSModalPanelRunLoopMode,
+                  NSEventTrackingRunLoopMode, nil];
+}
+
 /**
 
 */
@@ -362,10 +388,15 @@ BOOL CALLBACK LoadDisplayMonitorInfo(HMONITOR hMonitor,
       monitorInfo = [[NSMutableArray alloc] init];
       EnumDisplayMonitors(NULL, NULL, (MONITORENUMPROC)LoadDisplayMonitorInfo, (LPARAM)monitorInfo);
 
-      [self setupRunLoopInputSourcesForMode: NSDefaultRunLoopMode]; 
-      [self setupRunLoopInputSourcesForMode: NSConnectionReplyMode]; 
-      [self setupRunLoopInputSourcesForMode: NSModalPanelRunLoopMode]; 
-      [self setupRunLoopInputSourcesForMode: NSEventTrackingRunLoopMode]; 
+      {
+        NSEnumerator *modes = [[self runLoopInputModes] objectEnumerator];
+        NSString *mode;
+
+        while ((mode = [modes nextObject]) != nil)
+          {
+            [self setupRunLoopInputSourcesForMode: mode];
+          }
+      }
 
       [self setHandlesWindowDecorations: YES];
       [self setUsesNativeTaskbar: YES];
@@ -1230,6 +1261,10 @@ LRESULT CALLBACK windowEnumCallback(HWND hwnd, LPARAM lParam)
         break;
       case WM_ENTERSIZEMOVE: 
         return [self decodeWM_ENTERSIZEMOVEParams: wParam : lParam : hwnd];
+        break;
+      case WM_TIMER:
+        if ([self decodeWM_TIMERParams: wParam : lParam : hwnd])
+          return 0;
         break;
       case WM_EXITSIZEMOVE: 
         return [self decodeWM_EXITSIZEMOVEParams: wParam : lParam : hwnd];

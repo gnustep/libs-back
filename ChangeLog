@@ -1,3 +1,22 @@
+2026-11-16 Daniel Boyd <danieljboyd@icloud.com>
+
+	* Source/win32/w32_movesize.m:
+	* Source/win32/WIN32Server.m:
+	* Headers/win32/WIN32Server.h:
+	Keep the run loop running while a window is moved or sized.  Windows
+	runs its own modal loop inside DefWindowProc for the whole drag, so
+	timers stopped, work queued for the main thread waited and a progress
+	indicator froze.  On WM_ENTERSIZEMOVE the server takes its Windows
+	message watcher out of the run loop and sets a Win32 timer, which
+	runs the loop once in its current mode (timers, then queued work,
+	without taking messages from the queue) and displays windows that
+	need it; WM_EXITSIZEMOVE puts the watcher back.  A timer that starts
+	a nested event loop (a modal panel) cancels the drag and puts the
+	watcher back first, so the drag can't lose its input.
+	* Tests/win32/sizemove.m:
+	New win32 backend tests: timers and queued main-thread work during a
+	move loop, and a modal panel started by a timer during one.
+
 2026-10-08 Daniel Boyd <danieljboyd@icloud.com>
 
 	* Tools/win32pbs.m:

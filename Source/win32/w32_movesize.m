@@ -26,6 +26,12 @@
 
 #include <AppKit/NSEvent.h>
 #include <AppKit/NSWindow.h>
+#include <AppKit/NSApplication.h>
+#include <Foundation/NSRunLoop.h>
+#include <Foundation/NSDate.h>
+#include <Foundation/NSEnumerator.h>
+#include <Foundation/NSException.h>
+#include <Foundation/NSAutoreleasePool.h>
 #include "win32/WIN32Server.h"
 #include "win32/WIN32Geometry.h"
 
@@ -298,14 +304,159 @@
   return 0; 
 }
 
+/* While a window is moved or sized, Windows runs its own modal loop inside
+   DefWindowProc (WM_SYSCOMMAND SC_MOVE / SC_SIZE) until the drag ends, so
+   the GNUstep run loop doesn't run in any mode: timers stop and nothing is
+   redisplayed (a progress indicator freezes, threaded or not).
+
+   For the length of the drag the server stops watching the Windows message
+   queue (it removes its ET_WINMSG watcher from the run loop), and a Win32
+   timer runs the run loop once in its current mode.  That fires the due
+   timers and performs queued work, including work queued from other
+   threads (-performSelectorOnMainThread:, so a threaded progress
+   indicator's redisplay), but with no watcher the run loop doesn't take
+   any message from the queue, which belongs to Windows' loop until the
+   drag ends.  The timer then redisplays the windows that need it.  The
+   watcher is put back when the drag ends.
+
+   A timer may start a nested event loop of its own (a modal panel, say).
+   That loop needs the queue, and would take the drag's input from under
+   Windows' loop, so a later Escape or button-up never reached the drag.
+   Before the nested loop asks for its first event, the drag is cancelled
+   (WM_CANCELMODE, as if Escape were pressed), the watcher is put back, and
+   Windows' loop ends once the timer returns. */
+#define GS_SIZEMOVE_TIMER_ID 0x4753
+#define GS_SIZEMOVE_TIMER_MS 15
+
+/* The window being moved or sized while the timer pumps the run loop. */
+static HWND pumpingWindow = NULL;
+
+/* YES while the server's message queue watcher is out of the run loop. */
+static BOOL inputSuspended = NO;
+
+- (void) suspendRunLoopInputForSizeMove
+{
+  if (inputSuspended == NO)
+    {
+      NSEnumerator *modes = [[self runLoopInputModes] objectEnumerator];
+      NSString *mode;
+
+      while ((mode = [modes nextObject]) != nil)
+        {
+          if ([self removeRunLoopInputSourcesForMode: mode])
+            {
+              inputSuspended = YES;
+            }
+        }
+    }
+}
+
+- (void) resumeRunLoopInputAfterSizeMove
+{
+  if (inputSuspended == YES)
+    {
+      NSEnumerator *modes = [[self runLoopInputModes] objectEnumerator];
+      NSString *mode;
+
+      inputSuspended = NO;
+      while ((mode = [modes nextObject]) != nil)
+        {
+          [self setupRunLoopInputSourcesForMode: mode];
+        }
+    }
+}
+
 - (LRESULT) decodeWM_ENTERSIZEMOVEParams: (WPARAM)wParam : (LPARAM)lParam : (HWND)hwnd
 {
+  [self suspendRunLoopInputForSizeMove];
+  SetTimer(hwnd, GS_SIZEMOVE_TIMER_ID, GS_SIZEMOVE_TIMER_MS, NULL);
   return DefWindowProc(hwnd, WM_ENTERSIZEMOVE, wParam, lParam);
 }
 
 - (LRESULT) decodeWM_EXITSIZEMOVEParams: (WPARAM)wParam : (LPARAM)lParam : (HWND)hwnd
 {
+  KillTimer(hwnd, GS_SIZEMOVE_TIMER_ID);
+  [self resumeRunLoopInputAfterSizeMove];
   return DefWindowProc(hwnd, WM_EXITSIZEMOVE, wParam, lParam);
+}
+
+- (void) cancelSizeMoveForNestedEventLoop
+{
+  HWND hwnd = pumpingWindow;
+
+  if (hwnd != NULL)
+    {
+      /* Once is enough: the drag is over, Windows' loop just hasn't
+         returned yet. */
+      pumpingWindow = NULL;
+      KillTimer(hwnd, GS_SIZEMOVE_TIMER_ID);
+      SendMessage(hwnd, WM_CANCELMODE, 0, 0);
+      [self resumeRunLoopInputAfterSizeMove];
+    }
+}
+
+/* YES if it was the move/size loop's timer. */
+- (BOOL) decodeWM_TIMERParams: (WPARAM)wParam : (LPARAM)lParam : (HWND)hwnd
+{
+  static BOOL pumping = NO;
+  NSRunLoop *loop;
+  NSEnumerator *windows;
+  NSWindow *window;
+
+  if (wParam != GS_SIZEMOVE_TIMER_ID)
+    {
+      return NO;
+    }
+  if (pumping)
+    {
+      return YES;
+    }
+  pumping = YES;
+  pumpingWindow = hwnd;
+  NS_DURING
+    {
+      CREATE_AUTORELEASE_POOL(pool);
+
+      NSString *mode;
+
+      /* The mode the run loop was in when it dispatched the message that
+         started the drag: the default mode, or a modal panel's during a
+         modal session, so timers of other modes stay quiet. */
+      loop = [NSRunLoop currentRunLoop];
+      mode = [loop currentMode];
+      if (mode == nil)
+        {
+          mode = NSDefaultRunLoopMode;
+        }
+      if (inputSuspended)
+        {
+          /* Run the loop once without waiting: timers, then queued work. */
+          [loop acceptInputForMode: mode beforeDate: [NSDate distantPast]];
+        }
+      else
+        {
+          /* The watcher couldn't be taken out (Cygwin's descriptor), so
+             only fire timers, which polls no input. */
+          [loop limitDateForMode: mode];
+        }
+      windows = [[NSApp windows] objectEnumerator];
+      while ((window = [windows nextObject]) != nil)
+        {
+          if ([window isVisible] && [window viewsNeedDisplay])
+            {
+              [window displayIfNeeded];
+            }
+        }
+      [pool drain];
+    }
+  NS_HANDLER
+    {
+      NSLog(@"exception in the move/size loop's timer: %@", localException);
+    }
+  NS_ENDHANDLER
+  pumpingWindow = NULL;
+  pumping = NO;
+  return YES;
 }
 
 - (LRESULT) decodeWM_SIZINGParams:(HWND)hwnd : (WPARAM)wParam : (LPARAM)lParam
