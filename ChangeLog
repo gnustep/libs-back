@@ -1,3 +1,14 @@
+2026-11-17 Daniel Boyd <danieljboyd@icloud.com>
+
+	* Source/win32/WIN32Server.m (-setmaxsize::): A maximum size takes
+	the maximize box away and an unlimited one gives it back only to a
+	resizable window with a caption, as -windowStyleForGSStyle: gives it.
+	The box was toggled (XOR) whenever a maximum size was set, so a second
+	one gave it back, and added for any unlimited size, so every window
+	that can't be resized got one as the gui set its maximum size.  The
+	frame is redrawn when the box changes.
+	* Tests/win32/maxsize.m: New test.
+
 2026-10-08 Daniel Boyd <danieljboyd@icloud.com>
 
 	* Tools/win32pbs.m:
