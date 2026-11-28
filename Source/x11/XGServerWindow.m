@@ -1896,13 +1896,16 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
  * Code to build up a NET WM icon from our application icon
  */
 
+#define MAX_NET_WM_ICON_SIDE 128
+
 -(BOOL) _createNetIcon: (NSImage*)image
 		result: (long**)pixeldata
 		  size: (int*)size
 {
   NSBitmapImageRep *rep;
-  int i, j, w, h, samples;
+  int i, j, w, h, srcW, srcH, samples;
   unsigned char *data;
+  NSInteger bytesPerRow;
   int index;
   long *iconPropertyData;
   int iconSize;
@@ -1914,10 +1917,30 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
       return NO;
     }
 
-  h = [rep pixelsHigh];
-  w = [rep pixelsWide];
+  srcH = [rep pixelsHigh];
+  srcW = [rep pixelsWide];
   samples = [rep samplesPerPixel];
   data = [rep bitmapData];
+  bytesPerRow = [rep bytesPerRow];
+
+  if (srcW > MAX_NET_WM_ICON_SIDE || srcH > MAX_NET_WM_ICON_SIDE)
+    {
+      if (srcW >= srcH)
+        {
+          w = MAX_NET_WM_ICON_SIDE;
+          h = MAX(1, srcH * MAX_NET_WM_ICON_SIDE / srcW);
+        }
+      else
+        {
+          h = MAX_NET_WM_ICON_SIDE;
+          w = MAX(1, srcW * MAX_NET_WM_ICON_SIDE / srcH);
+        }
+    }
+  else
+    {
+      w = srcW;
+      h = srcH;
+    }
 
   iconSize = 2 + w * h;
   iconPropertyData = (long *)malloc(sizeof(long) * iconSize);
@@ -1934,32 +1957,43 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
 
   for (i = 0; i < h; i++)
     {
-      unsigned char *d = data;
+      int firstRow = i * srcH / h;
+      int lastRow = MAX(firstRow + 1, (i + 1) * srcH / h);
 
       for (j = 0; j < w; j++)
 	{
-	  unsigned char A, R, G, B;
+	  int firstColumn = j * srcW / w;
+	  int lastColumn = MAX(firstColumn + 1, (j + 1) * srcW / w);
+	  unsigned long R = 0, G = 0, B = 0, A = 0, taken = 0;
+	  int y, x;
 
-	  // red
-	  R = d[0];
-	  // green
-	  G = d[1];
-	  // blue
-	  B = d[2];
-	  // alpha
-	  if (samples == 4)
+	  for (y = firstRow; y < lastRow; y++)
 	    {
-	      A = d[3];
+	      unsigned char *d = data + y * bytesPerRow + firstColumn * samples;
+
+	      for (x = firstColumn; x < lastColumn; x++)
+		{
+		  unsigned long a = (samples == 4) ? d[3] : 255;
+
+		  R += d[0] * a;
+		  G += d[1] * a;
+		  B += d[2] * a;
+		  A += a;
+		  taken++;
+		  d += samples;
+		}
+	    }
+
+	  if (A == 0)
+	    {
+	      iconPropertyData[index++] = 0;
 	    }
 	  else
 	    {
-	      A = 255;
+	      iconPropertyData[index++] = (A / taken) << 24
+		| (R / A) << 16 | (G / A) << 8 | (B / A);
 	    }
-
-          iconPropertyData[index++] = A << 24 | R << 16 | G << 8 | B;
-	  d += samples;
 	}
-      data += [rep bytesPerRow];
     }
 
   *pixeldata = iconPropertyData;
