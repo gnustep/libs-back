@@ -896,7 +896,7 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
   RContext              *context;
   XEvent		xEvent;
   unsigned long		*extents;
-  Offsets		*o = generic.offsets + (style & 15);
+  Offsets		*o = generic.offsets + (style & GSOffsetStyleMask);
   int			windowIdent;
   int			repp = 0;
   int			repx = 0;
@@ -2462,7 +2462,7 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
      a window that has been reparented by the WM. Otherwise we have to
      guess.
   */
-  o = generic.offsets + (style & 15);
+  o = generic.offsets + (style & GSOffsetStyleMask);
   if (o->known == YES)
     {
       *l = o->l;

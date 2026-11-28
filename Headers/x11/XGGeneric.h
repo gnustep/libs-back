@@ -199,6 +199,8 @@ typedef struct {
   BOOL	known;	// obtained from Reparent event or just guessed?
 } Offsets;
 
+#define GSOffsetStyleMask 31
+
 /*
  * Structure containing ivars that are common to all X backend contexts.
  */
@@ -239,7 +241,7 @@ struct XGGeneric {
   int			rMouseMask;
   Window		appRootWindow;
   void			*cachedWindow;	// last gswindow_device_t used.
-  Offsets		offsets[16];
+  Offsets		offsets[GSOffsetStyleMask + 1];
   Atom atoms[sizeof(atom_names)/sizeof(char*)];
 };
 
