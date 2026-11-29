@@ -1,3 +1,14 @@
+2026-11-29 Richard Frith-Macdonald <rfm@gnu.org>
+
+	* Documentation/announce.texi:
+	* Documentation/install.texi:
+	* ANNOUNCE:
+	* INSTALL:
+	* NEWS:
+	* README:
+	* Version:
+	Release version 0.33.0
+
 2026-10-08 Daniel Boyd <danieljboyd@icloud.com>
 
 	* Tools/win32pbs.m:
