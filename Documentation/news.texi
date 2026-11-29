@@ -7,6 +7,28 @@
 @include version.texi
 @end ifset
 
+@section Noteworthy changes in version @samp{0.33.0}
+
+This release includes many new tests and bug fixes.
+
+@itemize @bullet
+@item Many improvements for pasteboard handling.
+@item Improve cairo complex clipping.
+@item Fixes for composite operations in many backends.
+@item Shadow and gradient drawing are now in GSGState, so all backends can use it.
+@item Add Fontconfig font installation for GUI font-asset requests, configurable installation directories, and font-cache refresh.
+@item Improve X11 usable-screen calculations with _NET_WORKAREA and multi-monitor corrections.
+@item Add XDG startup notification and group X11 windows by application.
+@item Restore Opal rendering functionality.
+@item Fix Wayland scroll-event fall-through and cursor initialization crashes.
+@item Add Wayland input-server integration for input-method queries and focused-conversation tracking.
+@item Add optional EGL-backed NSOpenGLContext and NSOpenGLPixelFormat support for Wayland.
+@item Wayland OpenGL is built only when EGL is detected. Input-server integration does not establish support for every compositor input-method protocol.
+@item Build X11 without Wraster replacement as a default. The Wraster files will be removed in the next release.
+@end itemize
+
+@ifclear ANNOUNCE-ONLY
+
 @section Noteworthy changes in version @samp{0.32.0}
 
 The release includes mostly bug fixes.
@@ -17,8 +39,6 @@ The release includes mostly bug fixes.
 @item Allow UTF-8 input from XLookupString.
 @item Improve building on MS Windows.
 @end itemize
-
-@ifclear ANNOUNCE-ONLY
 
 @section Noteworthy changes in version @samp{0.31.0}
 
