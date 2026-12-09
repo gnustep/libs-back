@@ -161,12 +161,35 @@ if test -n "$with_tiff_library"; then
 fi
 
 #--------------------------------------------------------------------
+# Which projects should we build?
+#--------------------------------------------------------------------
+BUILD_SERVER=x11
+BUILD_GRAPHICS=cairo
+case $target_os in
+  *mingw32* ) BUILD_SERVER=win32
+              BUILD_GRAPHICS=winlib;;
+  haiku* ) BUILD_SERVER=haiku;;
+esac
+
+AC_ARG_ENABLE(server,
+  [  --enable-server=SRV     Build server type: x11, win32, wayland, headless, haiku],,
+  enable_server=$BUILD_SERVER)
+AC_ARG_ENABLE(graphics,
+  [  --enable-graphics=GPH   Build graphics: xlib, xdps, winlib, art, cairo, opal, headless],,
+  enable_graphics="$BUILD_GRAPHICS")
+
+BUILD_SERVER=$enable_server
+BUILD_GRAPHICS="$enable_graphics"
+
+#--------------------------------------------------------------------
 # Find for X windows
 #--------------------------------------------------------------------
-set_x_paths=yes
-AC_PATH_XTRA
-if test "x$no_x" = xyes; then
-  set_x_paths=no
+set_x_paths=no
+if test "$BUILD_SERVER" != haiku; then
+  AC_PATH_XTRA
+  if test "x$no_x" != xyes; then
+    set_x_paths=yes
+  fi
 fi
 
 PKG_PROG_PKG_CONFIG
@@ -267,25 +290,6 @@ if test $ac_cv_header_DPS_dpsNXargs_h = no; then
   CPPFLAGS="${save_CPPFLAGS}"
 fi
 
-#--------------------------------------------------------------------
-# Which projects should we build?
-#--------------------------------------------------------------------
-BUILD_SERVER=x11
-BUILD_GRAPHICS=cairo
-case $target_os in
-  *mingw32* ) BUILD_SERVER=win32
-              BUILD_GRAPHICS=winlib;;
-esac
-
-AC_ARG_ENABLE(server, 
-  [  --enable-server=SRV     Build server type: x11, win32, wayland, headless],,
-  enable_server=$BUILD_SERVER)
-AC_ARG_ENABLE(graphics, 
-  [  --enable-graphics=GPH   Build graphics: xlib, xdps, winlib, art, cairo, opal, headless],,
-  enable_graphics="$BUILD_GRAPHICS")
-
-BUILD_SERVER=$enable_server
-BUILD_GRAPHICS="$enable_graphics"
 
 #--------------------------------------------------------------------
 # freetype libraries
@@ -604,6 +608,24 @@ AC_DEFINE_UNQUOTED([USE_WRASTER], [$USE_WRASTER],
 # Revert to previous flags (removing added GNUstep flags)
 CPPFLAGS=${GRAPHIC_CFLAGS}
 LDFLAGS=${GRAPHIC_LFLAGS}
+if test "$BUILD_SERVER" = haiku; then
+  if test "$BUILD_GRAPHICS" != cairo; then
+    AC_MSG_ERROR([The Haiku server requires --enable-graphics=cairo])
+  fi
+  if test "$have_cairo" != yes -o "$have_cairo_ft" != yes -o "$have_freetype" != yes -o "$have_fontconfig" != yes; then
+    AC_MSG_ERROR([The Haiku server requires Cairo with FreeType, FreeType and Fontconfig])
+  fi
+  AC_PROG_CXX
+  AC_LANG_PUSH([C++])
+  LIBS="-lbe -lstdc++ $LIBS"
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <Application.h>
+#include <Bitmap.h>
+#include <Window.h>]], [[BApplication app("application/x-vnd.GNUstep-configure");
+return app.InitCheck();]])], [],
+    [AC_MSG_ERROR([Haiku C++ headers and libbe are required for --enable-server=haiku])])
+  AC_LANG_POP([C++])
+fi
+
 AC_MSG_CHECKING(Backend Server)
 AC_MSG_RESULT($BUILD_SERVER)
 
@@ -677,6 +699,9 @@ if test x"$BUILD_GRAPHICS" = "xcairo"; then
       CAIRO_LIBS="$CAIRO_LIBS $CAIRO_XLIB_LIBS $XFT_LIBS"
       CAIRO_CFLAGS="$CAIRO_CFLAGS $CAIRO_XLIB_CFLAGS"
       AC_MSG_RESULT(xlib)
+    elif test $BUILD_SERVER = haiku; then
+      CAIRO_LIBS="$CAIRO_LIBS $FONTCONFIG_LIBS"
+      CAIRO_CFLAGS="$CAIRO_CFLAGS $FONTCONFIG_CFLAGS"
     elif test $BUILD_SERVER = wayland; then
       AC_CHECK_HEADERS(wayland-util.h,,
         [AC_MSG_ERROR([**** No wayland-util.h. Install libwayland-dev or equivalent.])])
@@ -806,6 +831,7 @@ AH_TOP([
 #define SERVER_win32      2
 #define SERVER_wayland    3
 #define SERVER_headless   4
+#define SERVER_haiku      5
 #define GRAPHICS_xdps     0
 #define GRAPHICS_art      1
 #define GRAPHICS_xlib     2

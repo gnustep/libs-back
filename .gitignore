@@ -16,3 +16,4 @@ Tools/XGCommonFont.m
 Tools/xdnd.c
 *~
 Tests/*/GNUmakefile
+!Tests/haiku/GNUmakefile
