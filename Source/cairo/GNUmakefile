@@ -51,18 +51,15 @@ ifeq ($(BUILD_SERVER),x11)
   else
     cairo_OBJC_FILES += XGCairoSurface.m XGCairoXImageSurface.m XGCairoModernSurface.m
   endif
-else
-  ifeq ($(BUILD_SERVER),wayland)
-    cairo_OBJC_FILES += WaylandCairoShmSurface.m
+else ifeq ($(BUILD_SERVER),wayland)
+  cairo_OBJC_FILES += WaylandCairoShmSurface.m
+else ifeq ($(BUILD_SERVER),haiku)
+  cairo_OBJC_FILES += HaikuCairoSurface.m
+else ifeq ($(BUILD_SERVER),win32)
+  ifeq ($(WITH_GLITZ),yes)
+    cairo_OBJC_FILES += Win32CairoGlitzSurface.m
   else
-    ifeq ($(BUILD_GRAPHICS),cairo)
-      ifeq ($(WITH_GLITZ),yes)
-        cairo_OBJC_FILES += Win32CairoGlitzSurface.m
-      else
-        cairo_OBJC_FILES += Win32CairoSurface.m Win32CairoGState.m
-        # Win32CairoXImageSurface.m 
-      endif
-    endif
+    cairo_OBJC_FILES += Win32CairoSurface.m Win32CairoGState.m
   endif
 endif
 
