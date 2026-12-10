@@ -452,13 +452,23 @@ static NSArray *faFromFc(FcPattern *pat)
   return fallback;
 }
 
+static NSString *fcDefaultFontName(FcPattern *pat);
+
 - (NSString *) defaultSystemFontName
 {
-  return [self firstAvailableFontName:
-                 [NSArray arrayWithObjects: @"DejaVuSans",
-                  @"BitstreamVeraSans-Roman", @"FreeSans", @"Tahoma",
-                  @"ArialMT", nil]
-                             fallback: @"Helvetica"];
+  NSString *name = [self firstAvailableFontName:
+    [NSArray arrayWithObjects: @"DejaVuSans", @"BitstreamVeraSans-Roman",
+      @"FreeSans", @"Tahoma", @"ArialMT", nil] fallback: nil];
+  if (name == nil)
+    {
+      FcPattern *pat = FcPatternBuild(NULL,
+        FC_FAMILY, FcTypeString, (const FcChar8 *)"sans-serif", (char *)NULL);
+      name = fcDefaultFontName(pat);
+      FcPatternDestroy(pat);
+      if (name != nil && ![allFontNames containsObject: name])
+        name = nil;
+    }
+  return name != nil ? name : @"Helvetica";
 }
 
 /* Return the enumerated font name of fontconfig's best match for pat,
@@ -534,23 +544,36 @@ fcDefaultFontName(FcPattern *pat)
   /* Ask fontconfig for the system's configured monospace font rather than
      assuming a fixed list of family names.  The list below is only a last
      resort. */
-  NSString *name;
+  NSString *name, *fallback, *candidate;
+  NSEnumerator *fonts;
   FcPattern *pat = FcPatternBuild(NULL,
                                   FC_FAMILY, FcTypeString, (const FcChar8 *)"monospace",
                                   (char *)NULL);
 
   name = fcDefaultFontName(pat);
   FcPatternDestroy(pat);
-  if (name != nil && [allFontNames containsObject: name])
+  if (name != nil && [allFontNames containsObject: name]
+    && ([[[self class] fontWithName: name] traits] & NSFixedPitchFontMask))
     {
       return name;
     }
 
-  return [self firstAvailableFontName:
+  fallback = [self firstAvailableFontName:
                  [NSArray arrayWithObjects: @"DejaVuSansMono",
                   @"BitstreamVeraSansMono-Roman", @"FreeMono",
                   @"CourierNewPSMT", nil]
-                             fallback: @"Courier"];
+                             fallback: nil];
+  if (fallback != nil) return fallback;
+
+  /* Some fontconfig configurations resolve "monospace" to a proportional
+     face even though a fixed-pitch font is installed. Use an actual fixed
+     face before accepting that match. */
+  fonts = [[allFontNames sortedArrayUsingSelector:
+    @selector(compare:)] objectEnumerator];
+  while ((candidate = [fonts nextObject]) != nil)
+    if ([[[self class] fontWithName: candidate] traits] & NSFixedPitchFontMask)
+      return candidate;
+  return name != nil && [allFontNames containsObject: name] ? name : @"Courier";
 }
 
 /**

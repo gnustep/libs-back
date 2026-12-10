@@ -2,6 +2,7 @@ obj
 *.log
 *.sum
 *.bundle
+*.app
 *.service
 autom4te.cache
 config.h
@@ -16,3 +17,4 @@ Tools/XGCommonFont.m
 Tools/xdnd.c
 *~
 Tests/*/GNUmakefile
+!Tests/haiku/GNUmakefile
