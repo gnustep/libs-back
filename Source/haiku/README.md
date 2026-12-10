@@ -22,6 +22,23 @@ make
 make install
 ```
 
+Use the main `~/Development/gnustep/libs-back` checkout for both builds and
+validation. In a new Haiku Terminal, load the installed GNUstep environment
+before configuring or running make:
+
+```sh
+cd ~/Development/gnustep/libs-back
+. ~/GNUstep/System/Library/Makefiles/GNUstep.sh
+pkg-config --modversion cairo cairo-ft freetype2 fontconfig
+```
+
+Adjust the environment path to your installation. If development packages are
+staged in an SDK, add its `develop/lib/pkgconfig` directory to `PKG_CONFIG_PATH`
+before configuring. A runtime package alone may not provide headers, linker
+symlinks or `.pc` files. Use development files compatible with the installed
+libraries and Haiku release; packages for a newer Haiku release may not work.
+Keep machine-specific SDK paths in the shell environment, not in source files.
+
 The Haiku target defaults to `server=haiku` and `graphics=cairo`. Configuration
 rejects other graphics implementations and missing Haiku/Cairo/font dependencies.
 Use a named back end to keep the experimental bundle alongside another back end.
@@ -84,6 +101,10 @@ currently exposes Haiku's default screen only. Resize increments and document
 edited markers are ignored.
 
 ## Validation
+
+From the configured main checkout, run `make -C Tests/haiku check-native`, then
+`make check` after installation. Build and launch `Tests/haiku/HaikuSmoke.app`
+from the same checkout for interactive checks.
 
 Validated on Haiku x86_64 hrev57937+129 with Clang 20.1.8. The installed backend
 passed 242 backend-suite tests, with 44 sets skipped for other configurations.

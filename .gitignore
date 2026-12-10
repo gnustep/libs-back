@@ -2,6 +2,7 @@ obj
 *.log
 *.sum
 *.bundle
+*.app
 *.service
 autom4te.cache
 config.h

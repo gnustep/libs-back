@@ -23,6 +23,19 @@ If development files are staged outside the system prefix, prepend their
 
 ## Regression tests
 
+Run the standalone checks from this checkout (no separate test tree is needed):
+
+```sh
+cd ~/Development/gnustep/libs-back
+. ~/GNUstep/System/Library/Makefiles/GNUstep.sh
+make -C Tests/haiku check-native
+```
+
+The command checks the queue and, on Haiku with a running `app_server`, native
+window creation, ordering, geometry and teardown. Temporary executables are
+built under `Tests/haiku/obj` and removed afterward. On other POSIX systems,
+the queue check runs and the native bridge check is skipped.
+
 From the repository root, the queue test also runs on other POSIX systems:
 
 ```sh

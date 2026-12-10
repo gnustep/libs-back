@@ -2,4 +2,9 @@
 include $(GNUSTEP_MAKEFILES)/common.make
 APP_NAME = HaikuSmoke
 HaikuSmoke_OBJC_FILES = smoke.m
+
+# Keep the standalone C++ checks available from the normal source checkout.
+check-native::
+	CXX="$(CXX)" sh ./check-native.sh
+
 include $(GNUSTEP_MAKEFILES)/application.make
