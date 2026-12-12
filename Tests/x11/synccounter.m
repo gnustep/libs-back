@@ -70,7 +70,8 @@ int main(int argc, const char **argv)
   XSyncCounter liveCounter = counterForWindow(server, survivor);
   BOOL created = YES, released = YES, preserved = YES;
   XSyncValue value;
-  for (unsigned int i = 0; i < 128; i++)
+  unsigned int i;
+  for (i = 0; i < 128; i++)
     {
       NSAutoreleasePool *iteration = [NSAutoreleasePool new];
       int tag = [server window:NSMakeRect(0, 0, 64, 64)
