@@ -42,7 +42,7 @@
 
 static int shmError;
 
-static int (*oldErrorHandler)(Display*, XErrorEvent*);
+static XErrorHandler oldErrorHandler;
 
 static int
 errorHandler(Display *dpy, XErrorEvent *err)
