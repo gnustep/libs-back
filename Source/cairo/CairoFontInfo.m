@@ -205,6 +205,13 @@ void set_font_options(cairo_font_options_t *options)
   }
   maximumAdvancement = NSMakeSize(font_extents.max_x_advance, 
                                   font_extents.max_y_advance);
+
+  {
+    FT_Face ftFace = cairo_ft_scaled_font_lock_face(_scaled);
+
+    isFixedPitch = FT_IS_FIXED_WIDTH(ftFace) ? YES : NO;
+    cairo_ft_scaled_font_unlock_face(_scaled);
+  }
   fontBBox = NSMakeRect(0, descender, 
                         maximumAdvancement.width, ascender - descender);
 /*
