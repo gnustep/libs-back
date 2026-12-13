@@ -26,6 +26,7 @@
 {
   HAIKUDisplay *_display;
   NSMutableDictionary *_windows;
+  NSMutableArray *_windowOrder;
   NSRunLoop *_runLoop;
   int _nextWindow;
 }

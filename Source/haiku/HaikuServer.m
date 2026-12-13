@@ -80,6 +80,35 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
   return [_windows objectForKey: [NSNumber numberWithInt: number]];
 }
 
+- (void) recordWindow: (int)win operation: (int)op relativeTo: (int)other
+{
+  NSNumber *number = [NSNumber numberWithInt: win];
+  HaikuWindowDevice *device = [self device: win];
+  NSUInteger index;
+
+  [_windowOrder removeObject: number];
+  if (op == NSWindowOut || device == nil)
+    return;
+
+  index = [_windowOrder indexOfObject: [NSNumber numberWithInt: other]];
+  if (index != NSNotFound && [self windowlevel: other] == device->level)
+    {
+      if (op == NSWindowBelow)
+        index++;
+    }
+  else
+    {
+      for (index = 0; index < [_windowOrder count]; index++)
+        {
+          int level = [self windowlevel: [[_windowOrder objectAtIndex: index] intValue]];
+          if (level < device->level
+            || (level == device->level && op == NSWindowAbove))
+            break;
+        }
+    }
+  [_windowOrder insertObject: number atIndex: index];
+}
+
 - (id) initWithAttributes: (NSDictionary *)attributes
 {
   self = [super initWithAttributes: attributes];
@@ -94,6 +123,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
           return nil;
         }
       _windows = [NSMutableDictionary new];
+      _windowOrder = [NSMutableArray new];
       _nextWindow = 1;
       _runLoop = [[NSRunLoop currentRunLoop] retain];
       NSEnumerator *enumerator = [runLoopModes() objectEnumerator];
@@ -122,6 +152,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
           device->native = NULL;
         }
       [_windows removeAllObjects];
+      [_windowOrder removeAllObjects];
       HAIKUCloseDisplay(_display);
       _display = NULL;
     }
@@ -131,6 +162,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
 {
   [self closeServer];
   [_windows release];
+  [_windowOrder release];
   [_runLoop release];
   [super dealloc];
 }
@@ -185,6 +217,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
   HAIKUDestroyWindow(device->native);
   device->native = NULL;
   [_windows removeObjectForKey: [NSNumber numberWithInt: win]];
+  [_windowOrder removeObject: [NSNumber numberWithInt: win]];
 }
 - (void) titlewindow: (NSString *)title : (int)win
 {
@@ -199,6 +232,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
       int order = op == NSWindowOut ? HAIKU_WINDOW_OUT
         : (op == NSWindowBelow ? HAIKU_WINDOW_BELOW : HAIKU_WINDOW_ABOVE);
       HAIKUOrderWindow(device->native, order, relative ? relative->native : NULL);
+      [self recordWindow: win operation: op relativeTo: other];
     }
 }
 - (void) placewindow: (NSRect)rect : (int)win
@@ -267,6 +301,8 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
     {
       device->level = level;
       HAIKUSetLevel(device->native, level > NSNormalWindowLevel, level >= NSMainMenuWindowLevel);
+      if ([_windowOrder containsObject: [NSNumber numberWithInt: win]])
+        [self recordWindow: win operation: NSWindowAbove relativeTo: 0];
     }
 }
 - (void) styleoffsets: (float *)l : (float *)r : (float *)t : (float *)b : (unsigned int)style
@@ -286,16 +322,45 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
 {
   NSPoint point = [self mouselocation];
   if (win != NULL)
-    {
-      *win = 0;
-      NSEnumerator *enumerator = [[self windowlist] objectEnumerator];
-      NSNumber *number;
-      while ((number = [enumerator nextObject]) != nil)
-        if (NSPointInRect(point, [self windowbounds: [number intValue]]))
-          { *win = [number intValue]; break; }
-    }
+    [self findWindowAt: point windowRef: win excluding: 0];
   return point;
 }
+
+- (NSArray *) windowlist
+{
+  return [NSArray arrayWithArray: _windowOrder];
+}
+
+- (void) restrictWindow: (int)win toImage: (NSImage *)image
+{
+  /* Native windows are rectangular.  The drag image can still be drawn
+   * without an optional shape mask.
+   */
+}
+
+- (int) findWindowAt: (NSPoint)point windowRef: (int *)windowRef excluding: (int)excluded
+{
+  NSEnumerator *enumerator = [_windowOrder objectEnumerator];
+  NSNumber *number;
+
+  if (windowRef != NULL)
+    *windowRef = 0;
+  while ((number = [enumerator nextObject]) != nil)
+    {
+      int win = [number intValue];
+      NSWindow *window = [NSApp windowWithWindowNumber: win];
+      if (win != excluded && window != nil && [window isVisible]
+        && ![window isMiniaturized] && ![window ignoresMouseEvents]
+        && NSPointInRect(point, [self windowbounds: win]))
+        {
+          if (windowRef != NULL)
+            *windowRef = win;
+          return win;
+        }
+    }
+  return 0;
+}
+
 - (BOOL) capturemouse: (int)win { return NO; } // MouseDown already captures drags.
 - (void) releasemouse {}
 - (void) setParentWindow: (int)parent forChildWindow: (int)child {}
@@ -375,7 +440,11 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
           else if (native.type == HAIKU_MINIMIZE)
             subtype = native.active ? GSAppKitWindowMiniaturize : GSAppKitWindowDeminiaturize;
           else if (native.type == HAIKU_FOCUS)
-            subtype = native.active ? GSAppKitWindowFocusIn : GSAppKitWindowFocusOut;
+            {
+              if (native.active)
+                [self recordWindow: native.window operation: NSWindowAbove relativeTo: 0];
+              subtype = native.active ? GSAppKitWindowFocusIn : GSAppKitWindowFocusOut;
+            }
           event = [NSEvent otherEventWithType: NSAppKitDefined location: location modifierFlags: flags
             timestamp: native.time windowNumber: native.window context: nil subtype: subtype data1: first data2: second];
           /* Geometry must reach AppKit before it can issue another move/resize. */

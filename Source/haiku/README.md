@@ -86,7 +86,8 @@ stale snapshots and ensuring AppKit's frame stays synchronized.
 Implemented: screen bounds/depth, window creation/destruction, show/hide,
 movement/resizing, focus, titles, size limits, basic normal/floating levels,
 buffered presentation/exposure, mouse buttons/drags/wheel, UTF-8 keyboard input,
-navigation/function keys, modifiers, arrow/I-beam cursors and system beep.
+navigation/function keys, modifiers, arrow/I-beam cursors, in-process drag and
+drop (including palette-to-document drops), and system beep.
 All backing-store modes currently use a buffer. Levels are approximated with
 Haiku normal/floating application feels; exact relative ordering and native
 child-window relationships need further work.
