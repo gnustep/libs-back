@@ -133,6 +133,7 @@ static BOOL		monitorKeysValid = NO;
 static unsigned		monitorKeyCount = 0;
 static NSRect		*monitorFrames = NULL;
 static int		*monitorKeys = NULL;
+static float		scaleFactorDefault = 0.0;
 
 static const struct {
   int		style;
@@ -4441,6 +4442,40 @@ static BOOL   cursor_hidden = NO;
 {
   monitorKeysValid = NO;
   pointerFactorKey = -1;
+}
+
+static float
+currentScaleFactorDefault(void)
+{
+  return [[NSUserDefaults standardUserDefaults] floatForKey: @"GSScaleFactor"];
+}
+
+- (void) _watchScaleFactorDefault
+{
+  scaleFactorDefault = currentScaleFactorDefault();
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self
+       selector: @selector(_scaleFactorDefaultChanged:)
+	   name: NSUserDefaultsDidChangeNotification
+	 object: nil];
+}
+
+- (void) _scaleFactorDefaultChanged: (NSNotification *)notification
+{
+  float	factor = currentScaleFactorDefault();
+
+  if (factor == scaleFactorDefault)
+    {
+      return;
+    }
+  scaleFactorDefault = factor;
+  [self _invalidateCursorFactors];
+  if (!cursor_hidden && currentCursor != None)
+    {
+      [self _DPSsetcursor: [self _cursor: currentCursor
+			    forFactorKey: [self _pointerFactorKey]]
+			 : YES];
+    }
 }
 
 - (void) _pointerMovedToRootX: (int)x y: (int)y
