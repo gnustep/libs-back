@@ -557,6 +557,7 @@ static NSString	*startupID = nil;
   [self setupRunLoopInputSourcesForMode: NSConnectionReplyMode]; 
   [self setupRunLoopInputSourcesForMode: NSModalPanelRunLoopMode]; 
   [self setupRunLoopInputSourcesForMode: NSEventTrackingRunLoopMode]; 
+  [self _watchScaleFactorDefault];
   return self;
 }
 
@@ -567,6 +568,7 @@ static NSString	*startupID = nil;
 {
   NSDebugLog(@"Destroying X11 Server");
   [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   DESTROY(inputServer);
   [self _destroyServerWindows];
   [self teardownRunLoopInputSourcesForMode: NSDefaultRunLoopMode]; 

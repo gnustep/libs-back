@@ -144,6 +144,7 @@ typedef struct _gswindow_device_t {
 /* This needs to go in GSDisplayServer */
 - (void) _DPSsetcursor: (Cursor)c : (BOOL)set;
 - (void) _pointerMovedToRootX: (int)x y: (int)y;
+- (void) _watchScaleFactorDefault;
 
 - (int) _wm_state: (Window) win;
 - (BOOL) _ewmh_isHidden: (Window) win;
