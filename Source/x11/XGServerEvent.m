@@ -33,6 +33,7 @@
 #include <AppKit/NSPasteboard.h>
 #include <AppKit/NSWindow.h>
 #include <AppKit/NSScreen.h>
+#include <AppKit/NSEvent.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSArray.h>
 #include <Foundation/NSDictionary.h>
@@ -758,6 +759,20 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
                                             data1: 0
                                             data2: 0];
                 }              
+              else if ((Atom)xEvent.xclient.data.l[0]
+                       == generic._GNUSTEP_WM_ZOOM_WINDOW_ATOM)
+                {
+                  eventLocation = NSMakePoint(0,0);
+                  e = [NSEvent otherEventWithType: NSAppKitDefined
+                                         location: eventLocation
+                                    modifierFlags: 0
+                                        timestamp: 0
+                                     windowNumber: cWin->number
+                                          context: gcontext
+                                          subtype: GSAppKitWindowZoom
+                                            data1: 0
+                                            data2: 0];
+                }
               else if ((Atom)xEvent.xclient.data.l[0]
                 == generic.WM_TAKE_FOCUS_ATOM)
                 {
