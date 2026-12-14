@@ -2546,6 +2546,7 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
       window->siz_hints.y = NSMinY(h);
       window->siz_hints.width = NSWidth(h);
       window->siz_hints.height = NSHeight(h);
+      setNormalHints(dpy, window);
 
       // send to the WM window style hints
 /* Warning ... X-bug .. when we specify 32bit data X actually expects data
