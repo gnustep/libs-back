@@ -3372,6 +3372,14 @@ swapColors(unsigned char *image_data, NSBitmapImageRep *rep)
 
 #define ALPHA_THRESHOLD 158
 
+- (BOOL) _compositingManagerRunningOnScreen: (int)screenId
+{
+  char name[32];
+
+  snprintf(name, sizeof(name), "_NET_WM_CM_S%d", screenId);
+  return XGetSelectionOwner(dpy, XInternAtom(dpy, name, False)) != None;
+}
+
 /* Restrict the displayed part of the window to the given image.
    This only yields usefull results if the window is borderless and
    displays the image itself */
@@ -3388,6 +3396,14 @@ swapColors(unsigned char *image_data, NSBitmapImageRep *rep)
     }
 
 #ifdef HAVE_XSHAPE
+  if (window->depth == 32
+      && [GSWindowWithNumber(win) isOpaque] == NO
+      && [self _compositingManagerRunningOnScreen: window->screen_id])
+    {
+      XShapeCombineMask(dpy, window->ident, ShapeBounding, 0, 0,
+                        None, ShapeSet);
+      return;
+    }
   if ([[image backgroundColor] alphaComponent] * 256 <= ALPHA_THRESHOLD)
     {
       // The mask computed here is only correct for unscaled images.
