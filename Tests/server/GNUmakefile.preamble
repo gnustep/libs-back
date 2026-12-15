@@ -3,3 +3,7 @@
 # The tests drive the server through the GSDisplayServer interface, which the
 # gui library declares, so they link it whichever backend is built.
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui
+
+# config.h (used by the source-level guards) sits at the top of the (build)
+# tree.
+ADDITIONAL_INCLUDE_DIRS += -I$(GNUSTEP_BUILD_DIR)/../.. -I../..

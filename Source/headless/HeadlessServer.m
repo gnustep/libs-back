@@ -31,20 +31,6 @@
 
 #include "headless/HeadlessServer.h"
 
-/* Terminate cleanly if we get a signal to do so */
-static void
-terminate(int sig)
-{
-  if (nil != NSApp)
-    {
-      [NSApp terminate: NSApp];
-    }
-  else
-    {
-      exit(1);
-    }
-}
-
 @implementation HeadlessServer
 
 /* Initialize AppKit backend */
@@ -52,8 +38,6 @@ terminate(int sig)
 {
   NSDebugLog(@"Initializing GNUstep headless backend.\n");
   [GSDisplayServer setDefaultServerClass: [HeadlessServer class]];
-  signal(SIGTERM, terminate);
-  signal(SIGINT, terminate);
 }
 
 - (NSArray *)screenList
