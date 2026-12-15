@@ -42,21 +42,6 @@
 #include <Foundation/NSDebug.h>
 #include <Foundation/NSDistributedNotificationCenter.h>
 
-#include <signal.h>
-/* Terminate cleanly if we get a signal to do so */
-static void
-terminate(int sig)
-{
-  if (nil != NSApp)
-    {
-      [NSApp terminate: NSApp];
-    }
-  else
-    {
-      exit(1);
-    }
-}
-
 #if USE_WRASTER
 # ifdef HAVE_WRASTER_H
 #  include "wraster.h"
@@ -378,8 +363,6 @@ _parse_display_name(NSString *name, int *dn, int *sn)
 {
   NSDebugLog(@"Initializing GNUstep x11 backend.\n");
   [GSDisplayServer setDefaultServerClass: [XGServer class]];
-  signal(SIGTERM, terminate);
-  signal(SIGINT, terminate);
 }
 
 /**

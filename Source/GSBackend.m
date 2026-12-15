@@ -29,6 +29,17 @@
 #include <Foundation/NSException.h>
 #include <Foundation/NSUserDefaults.h>
 
+#if BUILD_SERVER == SERVER_x11 || BUILD_SERVER == SERVER_headless
+#include <Foundation/NSRunLoop.h>
+#include <AppKit/NSApplication.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#endif
+
 @interface GSBackend : NSObject
 {
 }
@@ -57,6 +68,113 @@
 @end
 #endif
 
+#if BUILD_SERVER == SERVER_x11 || BUILD_SERVER == SERVER_headless
+static int	terminationPipe[2] = { -1, -1 };
+
+static void
+requestTermination(int sig)
+{
+  int		savedErrno = errno;
+  char		c = 0;
+  ssize_t	written;
+
+  written = write(terminationPipe[1], &c, 1);
+  (void)written;
+  errno = savedErrno;
+}
+
+@interface GSTerminationSignalWatcher : NSObject <RunLoopEvents>
+@end
+
+@implementation GSTerminationSignalWatcher
+
+- (void) receivedEvent: (void*)data
+                  type: (RunLoopEventType)type
+                 extra: (void*)extra
+               forMode: (NSString*)mode
+{
+  static BOOL	terminating = NO;
+  char		buf[64];
+
+  while (read(terminationPipe[0], buf, sizeof(buf)) > 0)
+    {
+    }
+  if (terminating)
+    {
+      return;
+    }
+  if (nil == NSApp)
+    {
+      exit(1);
+    }
+  terminating = YES;
+  [NSApp terminate: NSApp];
+  terminating = NO;
+}
+
+@end
+
+static BOOL
+setNonBlockingCloseOnExec(int fd)
+{
+  int	flags = fcntl(fd, F_GETFL);
+
+  if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
+    {
+      return NO;
+    }
+  flags = fcntl(fd, F_GETFD);
+  if (flags < 0 || fcntl(fd, F_SETFD, flags | FD_CLOEXEC) < 0)
+    {
+      return NO;
+    }
+  return YES;
+}
+
+static void
+installTerminationSignalHandlers(void)
+{
+  static GSTerminationSignalWatcher	*watcher = nil;
+  NSRunLoop				*loop;
+  NSString				*modes[3];
+  struct sigaction			action;
+  unsigned				i;
+
+  if (watcher != nil)
+    {
+      return;
+    }
+  if (pipe(terminationPipe) != 0
+    || !setNonBlockingCloseOnExec(terminationPipe[0])
+    || !setNonBlockingCloseOnExec(terminationPipe[1]))
+    {
+      [NSException raise: NSInternalInconsistencyException
+                  format: @"Unable to create the termination signal pipe: %s",
+                   strerror(errno)];
+    }
+
+  watcher = [GSTerminationSignalWatcher new];
+  loop = [NSRunLoop currentRunLoop];
+  modes[0] = NSDefaultRunLoopMode;
+  modes[1] = NSModalPanelRunLoopMode;
+  modes[2] = NSEventTrackingRunLoopMode;
+  for (i = 0; i < 3; i++)
+    {
+      [loop addEvent: (void*)(intptr_t)terminationPipe[0]
+                type: ET_RDESC
+             watcher: watcher
+             forMode: modes[i]];
+    }
+
+  memset(&action, 0, sizeof(action));
+  action.sa_handler = requestTermination;
+  sigemptyset(&action.sa_mask);
+  action.sa_flags = SA_RESTART;
+  sigaction(SIGTERM, &action, NULL);
+  sigaction(SIGINT, &action, NULL);
+}
+#endif
+
 /* Call the correct initalization routines for the choosen
    backend. This depends both on configuration data and defaults.
 */
@@ -71,12 +189,14 @@
   /* Load in only one server */
 #if BUILD_SERVER == SERVER_x11
   [XGServer initializeBackend];
+  installTerminationSignalHandlers();
 #elif BUILD_SERVER == SERVER_win32
   [WIN32Server initializeBackend];
 #elif BUILD_SERVER == SERVER_wayland
   [WaylandServer initializeBackend];
 #elif BUILD_SERVER == SERVER_headless
   [HeadlessServer initializeBackend];
+  installTerminationSignalHandlers();
 #else
   [NSException raise: NSInternalInconsistencyException
 	       format: @"No Window Server configured in backend"];
