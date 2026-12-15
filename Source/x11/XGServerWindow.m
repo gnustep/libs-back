@@ -1750,7 +1750,9 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
           /* Nothing is decorating our windows, so every style has zero
            * offsets and there is nothing to test for.  They are not stored
            * on the root window, where a window manager started later would
-           * find them and use them in place of its own.
+           * find them and use them in place of its own.  They are not
+           * marked as known either: the first window such a window manager
+           * decorates tells us the real ones.
            */
           for (i = 1; i < 16; i++)
             {
@@ -1758,7 +1760,7 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
               generic.offsets[i].r = 0.0;
               generic.offsets[i].t = 0.0;
               generic.offsets[i].b = 0.0;
-              generic.offsets[i].known = YES;
+              generic.offsets[i].known = NO;
             }
         }
       else if (offsets == 0)

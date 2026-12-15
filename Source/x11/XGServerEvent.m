@@ -1848,6 +1848,27 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
                   }
               }
 
+            {
+              NSWindow *w = [NSApp windowWithWindowNumber: cWin->number];
+              NSRect n = [self _XFrameToOSFrame: cWin->xframe for: cWin];
+
+              if (w != nil && !NSEqualSizes([w frame].size, n.size))
+                {
+                  NSEvent *e = [NSEvent otherEventWithType: NSAppKitDefined
+                                 location: n.origin
+                                 modifierFlags: eventFlags
+                                 timestamp: (NSTimeInterval)generic.lastMotion
+                                            / 1000.0
+                                 windowNumber: cWin->number
+                                 context: gcontext
+                                 subtype: GSAppKitWindowResized
+                                 data1: n.size.width
+                                 data2: n.size.height];
+
+                  [w sendEvent: e];
+                }
+            }
+
             /* Work around a bug in Window Maker, which does not preserve
              * the document edited status and uses the wrong close button
              * when a window is shown again after hiding it
