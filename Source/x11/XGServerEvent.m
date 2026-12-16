@@ -334,6 +334,10 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
       XNextEvent(dpy, &xEvent);
 
 #ifdef USE_XIM
+      if (xEvent.type == KeyPress || xEvent.type == KeyRelease)
+        {
+          [inputServer ximEnsureOpen];
+        }
       if (XFilterEvent(&xEvent, None)) 
         {
           NSDebugLLog(@"NSKeyEvent", @"Event filtered (by XIM?)\n");
