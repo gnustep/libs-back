@@ -4811,7 +4811,7 @@ _workAreas(Display *dpy, Window root)
     }
   
 #ifdef HAVE_XRANDR
-  XRRScreenResources *screen_res = XRRGetScreenResources(dpy, root);
+  XRRScreenResources *screen_res = XRRGetScreenResourcesCurrent(dpy, root);
 
   if (screen_res != NULL)
     {
