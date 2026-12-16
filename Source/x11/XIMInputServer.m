@@ -82,12 +82,7 @@
 	 can deal with it? */
     }
 
-#ifdef USE_XIM
-  if ([self ximInit: dpy] == NO)
-    {
-      NSLog(@"Unable to initialize XIM, using standard keyboard events");
-    }
-#endif
+  display = dpy;
   return self;
 }
 
@@ -179,6 +174,8 @@
 {
   NSWindow *window;
   gswindow_device_t *windev;
+
+  [self ximEnsureOpen];
 
   [super activeConversationChanged: sender
 	         toNewConversation: newConversation];
@@ -347,8 +344,39 @@ betterStyle(XIMStyle a, XIMStyle b, XIMStyle xim_requested_style)
   xim=NULL;
 }
 
+- (BOOL) ximEnsureOpen
+{
+#ifdef USE_XIM
+  if (ximOpenAttempted == NO)
+    {
+      ximOpenAttempted = YES;
+      if ([self ximInit: display] == NO)
+	{
+	  NSLog(@"Unable to initialize XIM, using standard keyboard events");
+	}
+      else if (pendingFocusWindow != None)
+	{
+	  gswindow_device_t *windev
+	    = [XGServer _windowForXWindow: pendingFocusWindow];
+
+	  if (windev != NULL)
+	    {
+	      [self ximFocusICWindow: windev];
+	    }
+	}
+      pendingFocusWindow = None;
+    }
+#endif
+  return xim != NULL;
+}
+
 - (void) ximFocusICWindow: (gswindow_device_t *)windev
 {
+  if (ximOpenAttempted == NO)
+    {
+      pendingFocusWindow = windev->ident;
+      return;
+    }
   if (xim == NULL)
     return;
 

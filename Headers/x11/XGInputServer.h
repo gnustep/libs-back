@@ -42,8 +42,12 @@
 {
   id        delegate;
   NSString *server_name;
+  Display  *display;
   XIM       xim;
   XIMStyle  xim_style;
+
+  BOOL      ximOpenAttempted;
+  Window    pendingFocusWindow;
 
   /* Track the XIC:s and destroy them explicitly to work around an XFree86
   bug:
@@ -57,6 +61,7 @@
 		display: (Display *)dpy
 		   name: (NSString *)name;
 - (void) ximFocusICWindow: (gswindow_device_t *)windev;
+- (BOOL) ximEnsureOpen;
 - (void) ximCloseIC: (XIC)xic;
 
 @end
