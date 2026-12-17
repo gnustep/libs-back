@@ -39,11 +39,15 @@ HAIKUWindow *HAIKUCreateWindow(HAIKUDisplay *display, int number,
   double x, double y, double width, double height);
 void HAIKUDestroyWindow(HAIKUWindow *window);
 void HAIKUOrderWindow(HAIKUWindow *window, int order, HAIKUWindow *relative);
+/* Style bits match the stable NSWindow style mask: titled=1, closable=2,
+ * miniaturizable=4, resizable=8. Frame coordinates describe the client area. */
+void HAIKUSetStyle(HAIKUWindow *window, unsigned style);
 void HAIKUSetTitle(HAIKUWindow *window, const char *title);
 void HAIKUSetFrame(HAIKUWindow *window, double x, double y,
   double width, double height);
 void HAIKUGetFrame(HAIKUWindow *window, double *x, double *y,
   double *width, double *height);
+int HAIKUWindowIsActive(HAIKUWindow *window);
 void HAIKUActivateWindow(HAIKUWindow *window);
 void HAIKUMiniaturizeWindow(HAIKUWindow *window);
 void HAIKUSetSizeLimits(HAIKUWindow *window, double minWidth, double minHeight,

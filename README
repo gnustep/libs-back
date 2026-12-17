@@ -21,3 +21,26 @@ This is version 0.33.0 of the GNUstep GUI Backend (‘gnustep-back’).
    • Give us feedback!  Tell us what you like; tell us what you think
      could be better.  Send us bug reports at <bug-gnustep@gnu.org>.
 
+
+Haiku native window variation
+-----------------------------
+The codex/haiku-native-windows branch derives from codex/haiku-backend.
+Enable native Haiku title tabs, borders and window controls before starting
+an application:
+
+  defaults write NSGlobalDomain GSBackHandlesWindowDecorations -bool YES
+
+Set the same default to NO to restore GNUstep decorations (the default).
+The setting is read when the display server starts; restart applications
+when changing it. Borderless windows, including menu and tooltip windows,
+remain borderless. Closable, miniaturizable and resizable style bits control
+the native buttons and resize capability, including subsequent style changes.
+Window and Cairo surface coordinates describe Haiku's client rectangle;
+Haiku draws its decorator outside that rectangle, with zero AppKit insets.
+Consequently NSWindow frame geometry excludes the external native decorator.
+
+Use with the matching plugins-themes-haiku branch for native popup/context
+menus and Haiku menu drawing. Application menu bars still use GNUstep views.
+Build/install on Haiku with GNUSTEP_INSTALLATION_DOMAIN=SYSTEM. Run
+Tests/haiku/check-native.sh under a running app_server to check native styles,
+window ordering and geometry; the queue check can also run on other hosts.

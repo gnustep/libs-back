@@ -27,6 +27,17 @@ int main()
   be_app->Unlock();
   assert(native != NULL && hidden(native));
 
+  HAIKUSetStyle(window, 1 | 2 | 4 | 8);
+  assert(native->Lock());
+  assert(native->Look() == B_TITLED_WINDOW_LOOK);
+  assert((native->Flags() & (B_NOT_CLOSABLE | B_NOT_RESIZABLE | B_NOT_MINIMIZABLE)) == 0);
+  native->Unlock();
+  HAIKUSetStyle(window, 0);
+  assert(native->Lock());
+  assert(native->Look() == B_NO_BORDER_WINDOW_LOOK);
+  assert(native->Flags() & B_NOT_RESIZABLE);
+  native->Unlock();
+
   HAIKUOrderWindow(window, HAIKU_WINDOW_ABOVE, NULL);
   assert(!hidden(native));
   HAIKUOrderWindow(window, HAIKU_WINDOW_OUT, NULL);

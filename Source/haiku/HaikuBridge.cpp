@@ -92,6 +92,7 @@ struct HAIKUWindow : public BWindow {
   BBitmap *bitmap;
   BView *content;
   bool shown;
+  bool requestedActivation;
   HAIKUWindow(HAIKUDisplay *d, int n, BRect frame);
   ~HAIKUWindow() { delete bitmap; }
   HAIKUEvent event(int type)
@@ -133,6 +134,10 @@ struct HAIKUWindow : public BWindow {
   }
   void WindowActivated(bool active)
   {
+    /* AppKit already knows about focus it requested. Echoing that request
+     * back can race a subsequent request for another window. */
+    if (active && requestedActivation)
+      { requestedActivation = false; return; }
     HAIKUEvent e = event(HAIKU_FOCUS);
     e.active = active;
     enqueue(display, e);
@@ -142,6 +147,14 @@ struct HAIKUWindow : public BWindow {
     if (message->what == B_MODIFIERS_CHANGED)
       enqueue(display, event(HAIKU_FLAGS));
     BWindow::DispatchMessage(message, handler);
+  }
+  void activateFromAppKit()
+  {
+    if (!IsActive())
+      {
+        requestedActivation = true;
+        Activate(true);
+      }
   }
   void send(HAIKUEvent e) { enqueue(display, e); }
   void draw(BRect rect)
@@ -251,7 +264,7 @@ public:
 HAIKUWindow::HAIKUWindow(HAIKUDisplay *d, int n, BRect frame)
   : BWindow(frame, "GNUstep", B_NO_BORDER_WINDOW_LOOK, B_NORMAL_WINDOW_FEEL,
       B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE | B_WILL_ACCEPT_FIRST_CLICK),
-    display(d), number(n), bitmap(NULL), shown(false)
+    display(d), number(n), bitmap(NULL), shown(false), requestedActivation(false)
 {
   content = new HaikuView(this);
   AddChild(content);
@@ -356,8 +369,20 @@ void HAIKUOrderWindow(HAIKUWindow *window, int order, HAIKUWindow *relative)
       if (!window->shown) { window->Show(); window->shown = true; }
       window->Minimize(false);
       if (order == HAIKU_WINDOW_BELOW) window->SendBehind(relative);
-      else window->Activate(true);
+      else window->activateFromAppKit();
     }
+  window->Unlock();
+}
+void HAIKUSetStyle(HAIKUWindow *window, unsigned style)
+{
+  if (!window->Lock()) return;
+  window->SetLook((style & 1) ? B_TITLED_WINDOW_LOOK : B_NO_BORDER_WINDOW_LOOK);
+  uint32 flags = window->Flags();
+  flags &= ~(B_NOT_CLOSABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE);
+  if (!(style & 2)) flags |= B_NOT_CLOSABLE;
+  if (!(style & 4)) flags |= B_NOT_MINIMIZABLE;
+  if (!(style & 8)) flags |= B_NOT_RESIZABLE | B_NOT_ZOOMABLE;
+  window->SetFlags(flags);
   window->Unlock();
 }
 void HAIKUSetTitle(HAIKUWindow *window, const char *title)
@@ -382,8 +407,15 @@ void HAIKUGetFrame(HAIKUWindow *window, double *x, double *y, double *w, double 
       window->Unlock();
     }
 }
+int HAIKUWindowIsActive(HAIKUWindow *window)
+{
+  if (!window->Lock()) return 0;
+  bool active = window->IsActive();
+  window->Unlock();
+  return active;
+}
 void HAIKUActivateWindow(HAIKUWindow *window)
-{ if (window->Lock()) { window->Activate(true); window->Unlock(); } }
+{ if (window->Lock()) { window->activateFromAppKit(); window->Unlock(); } }
 void HAIKUMiniaturizeWindow(HAIKUWindow *window)
 { if (window->Lock()) { window->Minimize(true); window->Unlock(); } }
 void HAIKUSetSizeLimits(HAIKUWindow *window, double minW, double minH, double maxW, double maxH)
