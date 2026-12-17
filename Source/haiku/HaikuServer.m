@@ -125,6 +125,8 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
       _windows = [NSMutableDictionary new];
       _windowOrder = [NSMutableArray new];
       _nextWindow = 1;
+      _nativeDecorations = [[NSUserDefaults standardUserDefaults]
+        boolForKey: @"GSBackHandlesWindowDecorations"];
       _runLoop = [[NSRunLoop currentRunLoop] retain];
       NSEnumerator *enumerator = [runLoopModes() objectEnumerator];
       NSString *mode;
@@ -167,7 +169,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
   [super dealloc];
 }
 
-- (BOOL) handlesWindowDecorations { return NO; }
+- (BOOL) handlesWindowDecorations { return _nativeDecorations; }
 - (BOOL) appOwnsMiniwindow { return NO; }
 - (NSArray *) screenList { return [NSArray arrayWithObject: [NSNumber numberWithInt: 0]]; }
 - (NSRect) boundsForScreen: (int)screen
@@ -204,6 +206,7 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
         format: @"Unable to create a Haiku window"];
       return 0;
     }
+  if (_nativeDecorations) HAIKUSetStyle(device->native, style);
   [_windows setObject: device forKey: [NSNumber numberWithInt: device->number]];
   [self _setWindowOwnedByServer: device->number];
   int number = device->number;
@@ -307,7 +310,11 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
 }
 - (void) styleoffsets: (float *)l : (float *)r : (float *)t : (float *)b : (unsigned int)style
 { *l = *r = *t = *b = 0; }
-- (void) stylewindow: (unsigned int)style : (int)win {}
+- (void) stylewindow: (unsigned int)style : (int)win
+{
+  HaikuWindowDevice *device = [self device: win];
+  if (_nativeDecorations && device != nil) HAIKUSetStyle(device->native, style);
+}
 - (void) windowbacking: (NSBackingStoreType)type : (int)win {} // Always buffered.
 - (void) setresizeincrements: (NSSize)size : (int)win {}
 - (void) docedited: (int)edited : (int)win {}
@@ -441,14 +448,22 @@ static NSString *keyCharacters(const char *text, int key, const char *unmodified
             subtype = native.active ? GSAppKitWindowMiniaturize : GSAppKitWindowDeminiaturize;
           else if (native.type == HAIKU_FOCUS)
             {
+              /* Activation callbacks cross threads. Replaying an old FocusIn
+               * makes AppKit call setinputfocus: and reactivate that window,
+               * producing another callback and flashing overlapping windows.
+               */
+              if (native.active != HAIKUWindowIsActive(device->native)) continue;
               if (native.active)
                 [self recordWindow: native.window operation: NSWindowAbove relativeTo: 0];
               subtype = native.active ? GSAppKitWindowFocusIn : GSAppKitWindowFocusOut;
             }
           event = [NSEvent otherEventWithType: NSAppKitDefined location: location modifierFlags: flags
             timestamp: native.time windowNumber: native.window context: nil subtype: subtype data1: first data2: second];
-          /* Geometry must reach AppKit before it can issue another move/resize. */
-          if (native.type == HAIKU_MOVED || native.type == HAIKU_RESIZED)
+          /* Deliver checked native state immediately. Posting focus events to
+           * another queue would allow them to become stale again before AppKit
+           * handles them and requests native focus in response. */
+          if (native.type == HAIKU_MOVED || native.type == HAIKU_RESIZED
+            || native.type == HAIKU_FOCUS)
             { [[NSApp windowWithWindowNumber: native.window] sendEvent: event]; continue; }
         }
       if (event != nil) [self postEvent: event atStart: NO];

@@ -76,3 +76,13 @@ user's global defaults.
 Native windows are currently opaque. The pasteboard serves GNUstep applications
 only; it does not bridge Haiku's native clipboard. Custom image cursors, native child-window parenting,
 and OpenGL contexts are not implemented.
+
+### Overlapping-window focus regression
+
+After installing the backend, run
+`make -C Tests/haiku all GNUSTEP_INSTALLATION_DOMAIN=SYSTEM` and then
+`Tests/haiku/HaikuFocusCheck.app/HaikuFocusCheck` from the repository root.
+The check alternates two overlapping windows 40 times, allows native callbacks
+to drain for three seconds, and fails if stale activation callbacks produce
+additional key-window notifications. Repeat with
+`-GSBackHandlesWindowDecorations NO` to cover GNUstep decorations.

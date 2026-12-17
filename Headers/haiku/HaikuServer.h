@@ -29,6 +29,7 @@
   NSMutableArray *_windowOrder;
   NSRunLoop *_runLoop;
   int _nextWindow;
+  BOOL _nativeDecorations;
 }
 @end
 #endif
