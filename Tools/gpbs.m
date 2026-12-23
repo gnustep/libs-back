@@ -990,6 +990,10 @@ NSMutableDictionary	*pasteboards = nil;
 	   name: NSConnectionDidDieNotification
 	 object: newConn];
   [newConn setDelegate: self];
+  if ([connections indexOfObjectIdenticalTo: newConn] == NSNotFound)
+    {
+      [connections addObject: newConn];
+    }
   return YES;
 }
 
