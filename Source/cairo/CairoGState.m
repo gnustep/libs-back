@@ -892,6 +892,7 @@ appendBezierToCairo(cairo_t *ct, NSBezierPath *bpath)
   static NSDictionary *baseDict = nil;
   NSMutableDictionary *dict;
   NSSize ssize;
+  NSSize surfaceSize;
   NSAffineTransform *matrix;
   double x, y;
   int ix, iy;
@@ -912,6 +913,16 @@ appendBezierToCairo(cairo_t *ct, NSBezierPath *bpath)
     }
 
   r = [ctm rectInMatrixSpace: r];
+  if (_surface != nil)
+    {
+      surfaceSize = [_surface size];
+      r = NSIntersectionRect(r, NSMakeRect(0, 0, surfaceSize.width,
+                                           surfaceSize.height));
+    }
+  else
+    {
+      surfaceSize = NSMakeSize(0, 0);
+    }
   x = NSWidth(r);
   y = NSHeight(r);
   ix = fabs(floor(x));
@@ -963,16 +974,8 @@ appendBezierToCairo(cairo_t *ct, NSBezierPath *bpath)
       return nil;
     }
 
-  if (_surface != nil)
-    {
-      ssize = [_surface size];
-    }
-  else 
-    {
-      ssize = NSMakeSize(0, 0);
-    }
-  cairo_set_source_surface(ct, surface, -r.origin.x, 
-                           -ssize.height + r.size.height + r.origin.y);
+  cairo_set_source_surface(ct, surface, -r.origin.x,
+                           -surfaceSize.height + r.size.height + r.origin.y);
   cairo_rectangle(ct, 0, 0, ix, iy);
   cairo_paint(ct);
   cairo_destroy(ct);
