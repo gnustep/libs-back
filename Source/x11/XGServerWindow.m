@@ -2059,6 +2059,11 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
     }
   window->xframe = frame;
   window->type = type;
+  /* Restore uncovered pixels in the server before another client gets its
+   * Expose event. Client-side buffers alone leave trails behind moving
+   * windows when the covered application is busy or animates slowly. */
+  window->xwn_attrs.backing_store = type == NSBackingStoreNonretained
+    ? NotUseful : WhenMapped;
   window->root = root->ident;
   window->parent = root->ident;
   window->depth = context->depth;
@@ -2083,7 +2088,8 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
 				context->visual,
                                 // Don't set the CWBackPixel, as the background of the
                                 // window may be different.
-				(CWColormap | CWBorderPixel | CWOverrideRedirect),
+				(CWColormap | CWBorderPixel | CWOverrideRedirect
+                                 | CWBackingStore),
 				&window->xwn_attrs);
 
   /*
@@ -2596,6 +2602,10 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
   NSDebugLLog(@"XGTrace", @"DPSwindowbacking: %d : %d", (int)type, win);
 
   window->type = type;
+  window->xwn_attrs.backing_store = type == NSBackingStoreNonretained
+    ? NotUseful : WhenMapped;
+  XChangeWindowAttributes(dpy, window->ident, CWBackingStore,
+                          &window->xwn_attrs);
   if ((window->gdriverProtocol & GDriverHandlesBacking))
     {
       return;

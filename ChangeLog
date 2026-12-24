@@ -1,3 +1,12 @@
+2026-12-12 Gregory Casamento <greg.casamento@gmail.com>
+
+	* Source/x11/XGServerWindow.m: Request WhenMapped server backing
+	for retained and buffered windows, including backing-type changes.
+	Restore uncovered pixels immediately instead of leaving animation
+	trails until the covered client processes its Expose events.
+	* Tests/x11/backingstore.m: Check immediate pixel restoration and
+	backing-type changes on an isolated X server.
+
 2026-11-29 Richard Frith-Macdonald <rfm@gnu.org>
 
 	* Documentation/announce.texi:
