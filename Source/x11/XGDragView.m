@@ -501,14 +501,18 @@ static	XGDragView	*sharedDragView = nil;
   unsigned long valuemask;
   gswindow_device_t *window;
 
-  [super orderWindow: place relativeTo: otherWin];
-
   window = [XGServer _windowWithTag: _windowNum];
   valuemask = (CWSaveUnder|CWOverrideRedirect);
   winattrs.save_under = True;
-  /* Temporarily make this False? we don't handle it correctly (fedor) */
-  winattrs.override_redirect = False;
+  winattrs.override_redirect = True;
+  if (window->depth == 32)
+    {
+      valuemask |= CWBackPixel;
+      winattrs.background_pixel = 0;
+    }
   XChangeWindowAttributes (XDPY, window->ident, valuemask, &winattrs);
+
+  [super orderWindow: place relativeTo: otherWin];
   [self setLevel: NSPopUpMenuWindowLevel];
 }
 
