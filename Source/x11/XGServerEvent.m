@@ -1798,7 +1798,8 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
                 b -= (cWin->xframe.size.height + t);
               } /* generic.flags.doubleParentWindow */
 
-            o = generic.offsets + (cWin->win_attrs.window_style & 15);
+            o = generic.offsets + (cWin->win_attrs.window_style
+                         & GSOffsetStyleMask);
             if (o->known == NO)
               {
                 o->l = l;
