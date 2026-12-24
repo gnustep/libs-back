@@ -4720,7 +4720,7 @@ _screenSize(Display *dpy, int screen)
  * Returns nil if no information is available.
  */
 static NSArray *
-_workAreas(Display *dpy, Window root)
+_workAreas(Display *dpy, Window root, CGFloat screenHeight)
 {
   Atom		workarea_atom;
   Atom		type;
@@ -4776,10 +4776,7 @@ _workAreas(Display *dpy, Window root)
       frame.size.width = (uint32_t)*items++;
       frame.size.height = (uint32_t)*items++;
       // X coordinates need to be flipped to OpenStep coordinates
-      if (frame.origin.y > 0.0)
-	{
-	  frame.origin.y = 0.0;
-	}
+      frame.origin.y = screenHeight - frame.origin.y - frame.size.height;
       [array addObject: [NSValue valueWithRect: frame]];
     }
   XFree(data);
@@ -4800,8 +4797,13 @@ _workAreas(Display *dpy, Window root)
 - (NSArray *)screenList
 {
   Window        root = [self xDisplayRootWindow];
-  NSArray	*workAreas = _workAreas(dpy, root);
+  NSArray	*workAreas;
+  BOOL		guiAsksForWorkArea;
+
+  guiAsksForWorkArea = [GSDisplayServer
+    instancesRespondToSelector: @selector(workAreaForScreen:)];
   xScreenSize = _screenSize(dpy, defScreen);
+  workAreas = _workAreas(dpy, root, xScreenSize.height);
 
   monitorsCount = 0;
   if (monitors != NULL)
@@ -4846,28 +4848,17 @@ _workAreas(Display *dpy, Window root)
                   monitors[mi].resolution
 		    = [self resolutionForScreen: defScreen];
 
-		  /* We can only use the work area provided by _NET_WORKAREA
-		   * if we have a single screen/monitor, because that property
-		   * refers to coordinates in the composite display formed by
-		   * all the available monitors.
+		  /* Transform coordinates from Xlib (flipped)
+		   * to OpenStep (unflipped).
+		   * Windows and screens should have the same
+		   * coordinate system.
 		   */
-		  if (1 == monitorsCount && workAreas != nil)
-		    {
-		      monitors[0].frame = [[workAreas firstObject] rectValue];
-		    }
-		  else
-		    {
-		      /* Transform coordinates from Xlib (flipped)
-		       * to OpenStep (unflipped). 
-		       * Windows and screens should have the same
-		       * coordinate system.
-		       */
-		      monitors[mi].frame =
-			NSMakeRect(crtc_info->x,
-			  xScreenSize.height - crtc_info->height - crtc_info->y,
-			  crtc_info->width,
-			  crtc_info->height);
-		    }
+		  monitors[mi].frame =
+		    NSMakeRect(crtc_info->x,
+		      xScreenSize.height - crtc_info->height - crtc_info->y,
+		      crtc_info->width,
+		      crtc_info->height);
+		  monitors[mi].workArea = monitors[mi].frame;
                   /* Add monitor ID (index in monitors array).
                    * Put primary monitor ID at index 0 since
 		   * NSScreen gets this as main screen if application
@@ -4891,6 +4882,19 @@ _workAreas(Display *dpy, Window root)
           monitorsCount = mi;
           if (monitorsCount != 0)
             {
+	      /* We can only use the work area provided by _NET_WORKAREA
+	       * if we have a single screen/monitor, because that property
+	       * refers to coordinates in the composite display formed by
+	       * all the available monitors.
+	       */
+	      if (1 == monitorsCount && workAreas != nil)
+		{
+		  monitors[0].workArea = [[workAreas firstObject] rectValue];
+		  if (NO == guiAsksForWorkArea)
+		    {
+		      monitors[0].frame = monitors[0].workArea;
+		    }
+		}
               XRRFreeScreenResources(screen_res);
               return [NSArray arrayWithArray: tmpScreens];
             }
@@ -4913,10 +4917,15 @@ _workAreas(Display *dpy, Window root)
   monitors[0].depth = [self windowDepthForScreen: 0];
   monitors[0].resolution = [self resolutionForScreen: defScreen];
   monitors[0].frame = NSMakeRect(0, 0, xScreenSize.width, xScreenSize.height);
+  monitors[0].workArea = monitors[0].frame;
 
   if (workAreas != nil)
     {
-      monitors[0].frame = [[workAreas firstObject] rectValue];
+      monitors[0].workArea = [[workAreas firstObject] rectValue];
+      if (NO == guiAsksForWorkArea)
+	{
+	  monitors[0].frame = monitors[0].workArea;
+	}
     }
   return [NSArray arrayWithObject: [NSNumber numberWithInt: defScreen]];
 }
@@ -5032,6 +5041,22 @@ _workAreas(Display *dpy, Window root)
     }
   
   return boundsRect;
+}
+
+- (NSRect) workAreaForScreen: (int)screen
+{
+  if (screen < 0 || screen >= monitorsCount)
+    {
+      NSLog(@"Invalidparam: no screen %d", screen);
+      return NSZeroRect;
+    }
+
+  if (monitors == NULL)
+    {
+      return NSZeroRect;
+    }
+
+  return monitors[screen].workArea;
 }
 
 - (NSImage *) iconTileImage
