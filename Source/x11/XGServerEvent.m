@@ -1956,7 +1956,9 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
             {
               CGFloat heightDelta = xScreenSize.height - previousHeight;
               NSArray *appWindows = [[NSApp windows] retain];
-              GS_FOR_IN (NSWindow *, window, appWindows)
+              NSEnumerator *windowEnumerator = [appWindows objectEnumerator];
+              NSWindow *window;
+              while ((window = [windowEnumerator nextObject]) != nil)
                 {
                   gswindow_device_t *wdev;
                   Window root_child;
@@ -2006,7 +2008,6 @@ posixFileDescriptor: (NSPosixFileDescriptor*)fileDescriptor
                       }
                   }
                 }
-              GS_END_FOR(appWindows)
               [appWindows release];
             }
 

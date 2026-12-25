@@ -69,6 +69,10 @@ main(void)
 
 	PASS(sys != nil && bold != nil && fixed != nil,
 	  "the default system, bold and fixed-pitch names are set")
+	PASS([fonts containsObject: sys],
+	  "the default system font is present on this system")
+	PASS([NSFont fontWithName: sys size: 12] != nil,
+	  "the default system font can be opened")
 	PASS(![bold isEqualToString: sys],
 	  "the default bold name differs from the default system name")
 	PASS(![fixed isEqualToString: sys],

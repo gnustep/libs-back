@@ -501,9 +501,7 @@ main(int argc, char **argv, char **env)
   XFontCacher *cacher;
   CREATE_AUTORELEASE_POOL(pool);
 
-#ifdef GS_PASS_ARGUMENTS
   [NSProcessInfo initializeWithArguments: argv count: argc environment: env];
-#endif
 
   args = [[NSProcessInfo processInfo] arguments];
   if ([args containsObject: @"--help"])

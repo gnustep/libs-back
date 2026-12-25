@@ -50,6 +50,11 @@
 @interface WaylandServer (Initialize)
 + (void) initializeBackend;
 @end
+#elif BUILD_SERVER == SERVER_haiku
+#include <haiku/HaikuServer.h>
+@interface HaikuServer (Initialize)
++ (void) initializeBackend;
+@end
 #elif BUILD_SERVER == SERVER_headless
 #include <headless/HeadlessServer.h>
 @interface HeadlessServer (Initialize)
@@ -75,6 +80,8 @@
   [WIN32Server initializeBackend];
 #elif BUILD_SERVER == SERVER_wayland
   [WaylandServer initializeBackend];
+#elif BUILD_SERVER == SERVER_haiku
+  [HaikuServer initializeBackend];
 #elif BUILD_SERVER == SERVER_headless
   [HeadlessServer initializeBackend];
 #else

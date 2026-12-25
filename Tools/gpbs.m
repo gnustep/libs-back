@@ -1251,9 +1251,7 @@ main(int argc, char** argv, char **env)
   CREATE_AUTORELEASE_POOL(pool);
   NSString      *hostname;
 
-#ifdef GS_PASS_ARGUMENTS
   [NSProcessInfo initializeWithArguments:argv count:argc environment:env];
-#endif
 
   init(argc, argv, env);
 
