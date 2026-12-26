@@ -111,7 +111,8 @@ static char *atom_names[] = {
   "_GNUSTEP_WM_ATTR",
   "_GNUSTEP_TITLEBAR_STATE",
   "_GNUSTEP_FRAME_OFFSETS",
-  "WM_IGNORE_FOCUS_EVENTS"
+  "WM_IGNORE_FOCUS_EVENTS",
+  "_GNUSTEP_WM_ZOOM_WINDOW"
  };
 
 /*
@@ -187,6 +188,7 @@ static char *atom_names[] = {
 #define _GNUSTEP_TITLEBAR_STATE_ATOM           atoms[67]
 #define _GNUSTEP_FRAME_OFFSETS_ATOM            atoms[68]
 #define WM_IGNORE_FOCUS_EVENTS_ATOM            atoms[69]
+#define _GNUSTEP_WM_ZOOM_WINDOW_ATOM           atoms[70]
 
 /*
  * Frame offsets for window inside parent decoration window.

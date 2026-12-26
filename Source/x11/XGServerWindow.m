@@ -1514,6 +1514,10 @@ _wmTestErrorHandler(Display *display, XErrorEvent *event)
         }
       window->protocols[window->numProtocols++] = generic._GNUSTEP_WM_HIDE_APP_ATOM;
     }
+  if ((window->win_attrs.window_style & NSResizableWindowMask) != 0)
+    {
+      window->protocols[window->numProtocols++] = generic._GNUSTEP_WM_ZOOM_WINDOW_ATOM;
+    }
   NSAssert1(window->numProtocols <= GSMaxWMProtocols,
 	    @"Too many protocols (%d > GSMaxWMProtocols)",
 	    window->numProtocols);
