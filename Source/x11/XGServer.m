@@ -527,7 +527,8 @@ static NSString	*startupID = nil;
   
 #ifdef HAVE_XRANDR
   XRRQueryExtension(dpy, &randrEventBase, &randrErrorBase);
-  XRRSelectInput(dpy, RootWindow(dpy, defScreen), RRScreenChangeNotifyMask);
+  XRRSelectInput(dpy, RootWindow(dpy, defScreen),
+    RRScreenChangeNotifyMask | RROutputPropertyNotifyMask);
 #endif
   return self;
 }
@@ -556,6 +557,7 @@ static NSString	*startupID = nil;
   [self setupRunLoopInputSourcesForMode: NSConnectionReplyMode]; 
   [self setupRunLoopInputSourcesForMode: NSModalPanelRunLoopMode]; 
   [self setupRunLoopInputSourcesForMode: NSEventTrackingRunLoopMode]; 
+  [self _watchScaleFactorDefault];
   return self;
 }
 
@@ -566,6 +568,7 @@ static NSString	*startupID = nil;
 {
   NSDebugLog(@"Destroying X11 Server");
   [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   DESTROY(inputServer);
   [self _destroyServerWindows];
   [self teardownRunLoopInputSourcesForMode: NSDefaultRunLoopMode]; 
